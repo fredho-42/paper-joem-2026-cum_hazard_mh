@@ -1,0 +1,129 @@
+---
+title: "Environmental hazard at work and PHQ"
+author: "Fred Ho"
+version: 1
+output:
+  html_document:
+    df_print: paged
+---
+
+```{r setup}
+library(gtsummary)
+library(tidyverse)
+library(mgcv)
+load('cleaned_data.RData')
+
+```
+
+# Overall analysis
+
+Adjusted for age, sex, ethnicity, education, deprivation index, manual labour, walking at working, shift work.
+
+## Cumulative exposure
+
+```{r cumulative}
+m0 <- gam(phq_z ~ age + sex + ethnicity + education + deprivation + manu.work + walk.work + shift.work, data=datc) 
+
+pdf('cumulative_exposure.pdf', height=2, width=6)
+par(mfrow=c(1, 3))
+plot(update(m0, . ~ . + s(env_noise_s     , k=10)), scheme=1, ylim=c(-0.4, 0.6), ylab='β for PHQ', xlab='Noise'); abline(h=0, lty=2, col='grey')
+plot(update(m0, . ~ . + s(env_cold_s      , k=10)), scheme=1, ylim=c(-0.4, 0.6), ylab='', xlab='Cold'); abline(h=0, lty=2, col='grey')
+plot(update(m0, . ~ . + s(env_hot_s       , k=10)), scheme=1, ylim=c(-0.4, 0.6), ylab='', xlab='Hot'); abline(h=0, lty=2, col='grey')
+dev.off()
+
+```
+
+## Per 10-year increase
+
+```{r overall}
+
+m0 <- lm(phq_z ~ age + sex + ethnicity + education + deprivation + manu.work + walk.work + shift.work, data=datc) 
+
+tbl_stack(
+  list(
+    tbl_regression(update(m0, . ~ . + env_noise_s     ), include = last_col(), label=list(env_noise_s     ~ 'Noise')), 
+    tbl_regression(update(m0, . ~ . + env_cold_s      ), include = last_col(), label=list(env_cold_s      ~ 'Cold')), 
+    tbl_regression(update(m0, . ~ . + env_hot_s       ), include = last_col(), label=list(env_hot_s       ~ 'Hot'))
+  )
+)
+```
+
+
+# Interaction by job class
+
+Beta shown are interaction between job class and environmental exposure 
+
+```{r interaction}
+tbl_stack(
+  list(
+    tbl_regression(update(m0, . ~ . + env_noise_s     * jobclass_pc , data=datc), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_cold_s      * jobclass_pc , data=datc), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_hot_s       * jobclass_pc , data=datc), include = last_col())
+  )
+)
+```
+
+## Among people who primarily worked in a 'white-collar' job
+
+```{r subgroup_1}
+tbl_stack(
+  list(
+    tbl_regression(update(m0, . ~ . + env_noise_s     , data=datc |> filter(jobclass_pc>0.5)), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_cold_s      , data=datc |> filter(jobclass_pc>0.5)), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_hot_s       , data=datc |> filter(jobclass_pc>0.5)), include = last_col())
+  )
+)
+```
+
+## Among people who primarily worked in a 'blue-collar' job
+
+```{r subgroup_2}
+tbl_stack(
+  list(
+    tbl_regression(update(m0, . ~ . + env_noise_s     , data=datc |> filter(jobclass_pc<=0.5)), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_cold_s      , data=datc |> filter(jobclass_pc<=0.5)), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_hot_s       , data=datc |> filter(jobclass_pc<=0.5)), include = last_col())
+  )
+)
+```
+
+
+
+# Interaction by sex
+
+Beta shown are interaction between job class and environmental exposure 
+
+```{r interaction_sex}
+tbl_stack(
+  list(
+    tbl_regression(update(m0, . ~ . + env_noise_s     * sex , data=datc), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_cold_s      * sex , data=datc), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_hot_s       * sex , data=datc), include = last_col())
+  )
+)
+```
+
+## Among female
+
+```{r subgroup_F}
+tbl_stack(
+  list(
+    tbl_regression(update(m0, . ~ . + env_noise_s     - sex, data=datc |> filter(sex=='F')), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_cold_s      - sex, data=datc |> filter(sex=='F')), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_hot_s       - sex, data=datc |> filter(sex=='F')), include = last_col())
+  )
+)
+```
+
+## Among male
+
+```{r subgroup_M}
+tbl_stack(
+  list(
+    tbl_regression(update(m0, . ~ . + env_noise_s     - sex, data=datc |> filter(sex=='M')), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_cold_s      - sex, data=datc |> filter(sex=='M')), include = last_col()), 
+    tbl_regression(update(m0, . ~ . + env_hot_s       - sex, data=datc |> filter(sex=='M')), include = last_col())
+  )
+)
+```
+
